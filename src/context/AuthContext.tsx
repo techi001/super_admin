@@ -4,6 +4,7 @@ interface User {
     id: number;
     username: string;
     email: string;
+    mobileNumber?: string;
     role: 'super_admin' | 'school_admin' | 'admin' | 'parent';
     schoolId?: number;
 }

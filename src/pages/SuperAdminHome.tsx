@@ -90,38 +90,96 @@ export default function SuperAdminHome() {
     const { isDark } = useTheme();
     const theme = getTheme(isDark);
     const [stats, setStats] = useState<Stats | null>(null);
+    const [requests, setRequests] = useState<any[]>([]);
     const [loading, setLoading] = useState(true);
 
     useEffect(() => {
         const fetchStats = async () => {
+            const config = { headers: { Authorization: `Bearer ${token}` } };
+            const newStats: Stats = {
+                schoolsCount: 0,
+                parentsCount: 0,
+                totalRevenue: 0,
+                activeBookings: 0
+            };
+
             try {
-                // Fetch stats from various endpoints or a combined dashboard endpoint
-                // Since there is no single dashboard endpoint, we might need to fetch individually or use what's available
-                // For now, initializing with 0/empty and assuming endpoints will be added or we fetch lists to count
-                // Optimization: Backend should ideally provide a summary endpoint. 
-                // Currently setting to 0 to remove dummy data as requested.
+                // Fetch Schools
+                try {
+                    const res = await axios.get(API_ENDPOINTS.adminSchools, config);
+                    newStats.schoolsCount = Array.isArray(res.data) ? res.data.length : 0;
+                } catch (e) {
+                    console.error("Error fetching schools count", e);
+                }
 
-                // Example of how we might fetch if individual endpoints return lists:
-                // const parentsRes = await axios.get(API_ENDPOINTS.adminParents, { headers: { Authorization: `Bearer ${token}` } });
-                // const schoolsRes = await axios.get(API_ENDPOINTS.adminSchools, { headers: { Authorization: `Bearer ${token}` } });
+                // Fetch Parents/Users
+                try {
+                    // Try parents endpoint first, fallback to users if needed
+                    const res = await axios.get(API_ENDPOINTS.adminParents, config);
+                    if (Array.isArray(res.data)) {
+                        newStats.parentsCount = res.data.length;
+                    } else {
+                        // Fallback to searching in all users if parents endpoint is not an array
+                        const usersRes = await axios.get(API_ENDPOINTS.adminUsers, config);
+                        if (Array.isArray(usersRes.data)) {
+                            newStats.parentsCount = usersRes.data.filter((u: any) => u.role === 'parent').length;
+                        }
+                    }
+                } catch (e) {
+                    console.error("Error fetching parents count", e);
+                    // Attempt fallback if parents endpoint failed
+                    try {
+                        const usersRes = await axios.get(API_ENDPOINTS.adminUsers, config);
+                        if (Array.isArray(usersRes.data)) {
+                            newStats.parentsCount = usersRes.data.filter((u: any) => u.role === 'parent').length;
+                        }
+                    } catch (e2) {
+                        console.error("Fallback users fetch failed", e2);
+                    }
+                }
 
-                // For this task "remove all dummy data", we default to 0/real data if available.
-                // Since I cannot verify all endpoints return lists to count without heavier logic, 
-                // I will set to 0 and allow typical "loading" or empty state.
+                // Fetch Revenue
+                try {
+                    const res = await axios.get(API_ENDPOINTS.adminRevenue, config);
+                    newStats.totalRevenue = res.data?.totalRevenue || 0;
+                } catch (e) {
+                    console.error("Error fetching revenue stats", e);
+                }
 
-                setStats({
-                    parentsCount: 0,
-                    schoolsCount: 0,
-                    totalRevenue: 0,
-                    activeBookings: 0
-                });
+                // Fetch Bookings
+                try {
+                    const res = await axios.get(API_ENDPOINTS.adminBookings, config);
+                    if (Array.isArray(res.data)) {
+                        newStats.activeBookings = res.data.filter((b: any) => {
+                            const status = b.status?.toLowerCase();
+                            return status === 'confirmed' || status === 'pending';
+                        }).length;
+                    }
+                } catch (e) {
+                    console.error("Error fetching bookings stats", e);
+                }
+
+                setStats(newStats);
+
+                // Fetch School Requests (School Admins)
+                try {
+                    const res = await axios.get(API_ENDPOINTS.adminSchoolAdmins, config);
+                    if (res.data && Array.isArray(res.data.schoolAdmins)) {
+                        setRequests(res.data.schoolAdmins.slice(0, 5)); // Show top 5 recent requests
+                    }
+                } catch (e) {
+                    console.error("Error fetching school requests", e);
+                }
             } catch (error) {
-                console.error("Error fetching dashboard stats", error);
+                console.error("Fatal error in dashboard stats fetch", error);
             } finally {
                 setLoading(false);
             }
         };
-        fetchStats();
+
+        if (token) {
+            fetchStats();
+        }
     }, [token]);
 
     // const chartData = [];
@@ -240,53 +298,67 @@ export default function SuperAdminHome() {
                             </tr>
                         </thead>
                         <tbody>
-                            {[
-                                { name: 'Greenwood International', person: 'Sarah John', email: 'sarah@greenwood.com', mobile: '9876543210', status: 'Pending' },
-                                { name: 'Sunrise Academy', person: 'Michael Ross', email: 'michael@sunrise.edu', mobile: '9123456789', status: 'Pending' },
-                                { name: 'Blue Bells Primary', person: 'Emma Watson', email: 'emma@bluebells.co.uk', mobile: '8877665544', status: 'Pending' }
-                            ].map((request, index) => (
-                                <tr key={index} style={{ borderBottom: index === 2 ? 'none' : `1px solid ${theme.cardBorder}` }}>
-                                    <td style={{ padding: '16px', color: theme.text, fontSize: '14px', fontWeight: 500 }}>{request.name}</td>
-                                    <td style={{ padding: '16px', color: theme.textSecondary, fontSize: '14px' }}>{request.person}</td>
-                                    <td style={{ padding: '16px', color: theme.textSecondary, fontSize: '14px' }}>{request.email}</td>
-                                    <td style={{ padding: '16px', color: theme.textSecondary, fontSize: '14px' }}>{request.mobile}</td>
-                                    <td style={{ padding: '16px' }}>
-                                        <span style={{
-                                            padding: '4px 10px',
-                                            borderRadius: '20px',
-                                            fontSize: '12px',
-                                            fontWeight: 600,
-                                            background: 'rgba(245, 158, 11, 0.15)',
-                                            color: '#f59e0b',
-                                            border: '1px solid rgba(245, 158, 11, 0.2)'
-                                        }}>{request.status}</span>
-                                    </td>
-                                    <td style={{ padding: '16px', textAlign: 'right' }}>
-                                        <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
-                                            <button style={{
-                                                padding: '6px 12px',
-                                                borderRadius: '6px',
-                                                background: 'rgba(34, 197, 94, 0.1)',
-                                                border: '1px solid rgba(34, 197, 94, 0.2)',
-                                                color: '#22c55e',
+                            {requests.length > 0 ? (
+                                requests.map((request, index) => (
+                                    <tr key={request.id || index} style={{ borderBottom: index === requests.length - 1 ? 'none' : `1px solid ${theme.cardBorder}` }}>
+                                        <td style={{ padding: '16px', color: theme.text, fontSize: '14px', fontWeight: 500 }}>
+                                            {request.school?.name || 'N/A'}
+                                        </td>
+                                        <td style={{ padding: '16px', color: theme.textSecondary, fontSize: '14px' }}>
+                                            {request.fullName}
+                                        </td>
+                                        <td style={{ padding: '16px', color: theme.textSecondary, fontSize: '14px' }}>
+                                            {request.email}
+                                        </td>
+                                        <td style={{ padding: '16px', color: theme.textSecondary, fontSize: '14px' }}>
+                                            {request.phoneNumber}
+                                        </td>
+                                        <td style={{ padding: '16px' }}>
+                                            <span style={{
+                                                padding: '4px 10px',
+                                                borderRadius: '20px',
                                                 fontSize: '12px',
                                                 fontWeight: 600,
-                                                cursor: 'pointer'
-                                            }}>Approve</button>
-                                            <button style={{
-                                                padding: '6px 12px',
-                                                borderRadius: '6px',
-                                                background: 'rgba(239, 68, 68, 0.1)',
-                                                border: '1px solid rgba(239, 68, 68, 0.2)',
-                                                color: '#ef4444',
-                                                fontSize: '12px',
-                                                fontWeight: 600,
-                                                cursor: 'pointer'
-                                            }}>Reject</button>
-                                        </div>
+                                                background: request.isActive ? 'rgba(34, 197, 94, 0.15)' : 'rgba(245, 158, 11, 0.15)',
+                                                color: request.isActive ? '#22c55e' : '#f59e0b',
+                                                border: request.isActive ? '1px solid rgba(34, 197, 94, 0.2)' : '1px solid rgba(245, 158, 11, 0.2)'
+                                            }}>{request.isActive ? 'Approved' : 'Pending'}</span>
+                                        </td>
+                                        <td style={{ padding: '16px', textAlign: 'right' }}>
+                                            <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end' }}>
+                                                {!request.isActive && (
+                                                    <button style={{
+                                                        padding: '6px 12px',
+                                                        borderRadius: '6px',
+                                                        background: 'rgba(34, 197, 94, 0.1)',
+                                                        border: '1px solid rgba(34, 197, 94, 0.2)',
+                                                        color: '#22c55e',
+                                                        fontSize: '12px',
+                                                        fontWeight: 600,
+                                                        cursor: 'pointer'
+                                                    }}>Approve</button>
+                                                )}
+                                                <button style={{
+                                                    padding: '6px 12px',
+                                                    borderRadius: '6px',
+                                                    background: 'rgba(239, 68, 68, 0.1)',
+                                                    border: '1px solid rgba(239, 68, 68, 0.2)',
+                                                    color: '#ef4444',
+                                                    fontSize: '12px',
+                                                    fontWeight: 600,
+                                                    cursor: 'pointer'
+                                                }}>{request.isActive ? 'Deactivate' : 'Reject'}</button>
+                                            </div>
+                                        </td>
+                                    </tr>
+                                ))
+                            ) : (
+                                <tr>
+                                    <td colSpan={6} style={{ padding: '24px', textAlign: 'center', color: theme.textSecondary }}>
+                                        No new requests found
                                     </td>
                                 </tr>
-                            ))}
+                            )}
                         </tbody>
                     </table>
                 </div>

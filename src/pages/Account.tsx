@@ -5,7 +5,7 @@ import axios from 'axios';
 import { API_ENDPOINTS } from '../config/apiConfig';
 
 export default function Account() {
-    const { user, login } = useAuth();
+    const { user, token } = useAuth();
     const [loading, setLoading] = useState(false);
     const [successMsg, setSuccessMsg] = useState('');
     const [errorMsg, setErrorMsg] = useState('');
@@ -42,7 +42,7 @@ export default function Account() {
 
         try {
             const response = await axios.put(API_ENDPOINTS.profile, profileData, {
-                headers: { Authorization: `Bearer ${user?.accessToken}` }
+                headers: { Authorization: `Bearer ${token}` }
             });
 
             // Update local storage/context is tricky without a refresh or context method, 
@@ -53,8 +53,8 @@ export default function Account() {
             setSuccessMsg('Profile updated successfully!');
             // Update the user object in localStorage essentially requires a new token or manual update
             // Assuming context listens to storage or we force reload
-            const updatedUser = { ...user, ...response.data.user, accessToken: user?.accessToken };
-            localStorage.setItem('user', JSON.stringify(updatedUser));
+            const updatedUser = { ...user, ...response.data.user };
+            localStorage.setItem('admin_user', JSON.stringify(updatedUser));
             // Triggering a reload to reflect changes in Context (simple hack for now)
             window.location.reload();
 
@@ -81,7 +81,7 @@ export default function Account() {
                 currentPassword: passwordData.currentPassword,
                 newPassword: passwordData.newPassword
             }, {
-                headers: { Authorization: `Bearer ${user?.accessToken}` }
+                headers: { Authorization: `Bearer ${token}` }
             });
 
             setSuccessMsg('Password changed successfully! Please login again with new password.');

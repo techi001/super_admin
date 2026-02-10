@@ -1,7 +1,7 @@
 // API Configuration for Special Nest Admin
 // Change this URL to switch between development and production environments
 
-export const API_BASE_URL = 'http://api.specialnest.in:3000';
+export const API_BASE_URL = 'https://api.specialnest.in';
 
 // Helper function to construct API endpoints
 export const getApiUrl = (path: string): string => {
@@ -28,6 +28,7 @@ export const API_ENDPOINTS = {
     createUser: `${API_BASE_URL}/api/admin/create-user`,
     createSchool: `${API_BASE_URL}/api/admin/create-school`,
     createSchoolAdmin: `${API_BASE_URL}/api/admin/create-school-admin`,
+    adminSchoolAdmins: `${API_BASE_URL}/api/admin-management/school-admin/list`,
 
     // School-specific (use with schoolId)
     schoolStats: (schoolId: string) => `${API_BASE_URL}/api/schools/${schoolId}/stats`,
